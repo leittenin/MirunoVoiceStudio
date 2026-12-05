@@ -2,7 +2,9 @@
 
 App Android que gera narrações em português brasileiro, offline, para os vídeos do Miruno.
 
-## Versão atual: 0.2 — motor ZONOS3-Mini
+## Versão atual: 0.3 — Fish Audio (online) + ZONOS3-Mini (offline)
+
+### Motor offline: ZONOS3-Mini
 
 - **Motor de voz:** ZONOS3-Mini (Zyphra), pesos e vozes padrão sob **Apache 2.0** (uso comercial permitido).
   Vozes pt-BR: **Leonor** (feminina) e **Thiago** (masculino).
@@ -12,6 +14,16 @@ App Android que gera narrações em português brasileiro, offline, para os víd
   Depois disso, funciona sem internet. Nenhum texto sai do aparelho.
 - **Montagem:** o GitHub Actions baixa o motor no commit fixo `aaa1a98` de github.com/Zyphra/ZONOS3-Mini,
   monta com `vite build` e coloca em `app/src/main/assets/zonos/engine/` antes de montar o APK.
+
+## Novo na 0.3 — modo Fish Audio (online)
+
+- Cartão **"Fish Audio · online"** no topo da tela: cole a sua **chave da API** (fish.audio › Get Started › Get your API key) e o código ou link da voz (já vem com a voz **Julie**).
+- **Testar voz:** gera e toca uma frase.
+- **Gerar em lote:** escolha o CSV da aba **Falas** da planilha "Miruno — falas para narrar" e uma pasta. Cada fala vira um MP3 com o nome da coluna **Arquivo** (ex.: `pt-86a5f37db1.mp3`). Dá para escolher o pacote (Grátis, Joguinhos, Plus…).
+- Arquivos que já estão na pasta são pulados: dá para **pausar e continuar** sem pagar de novo.
+- Mostra o **custo estimado** (US$ 15 por milhão de bytes de texto, preço de dez/2026) e o gasto da rodada.
+- A chave fica só no aparelho (preferências privadas do app) e só é enviada para `api.fish.audio`.
+- Erros comuns: chave inválida (401), sem créditos (402) e voz não encontrada (404) param o lote; servidor ocupado e excesso de pedidos tentam de novo sozinhos.
 
 ## Requisitos do celular
 
@@ -36,8 +48,9 @@ app/src/main/
     ├── engine/ModelStore.kt   ← baixa e guarda os arquivos do modelo (cache em disco)
     ├── engine/LocalServer.kt  ← servidor interno 127.0.0.1
     ├── engine/ZonosEngine.kt  ← WebView + ponte com a página
+    ├── engine/FishAudioClient.kt ← API da Fish Audio (online)
     ├── audio/AudioExporter.kt ← salva em Música/Miruno Voice Studio
-    └── ui/                    ← tela e lógica
+    └── ui/                    ← tela e lógica (FishCard/FishViewModel: modo Fish Audio)
 ```
 
 A versão anterior (Kokoro-82M) está guardada na tag `v0.1-kokoro`.

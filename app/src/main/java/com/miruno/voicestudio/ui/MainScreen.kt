@@ -49,12 +49,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.miruno.voicestudio.engine.ModelStore
 import com.miruno.voicestudio.engine.ZonosEngine
 
 @Composable
 fun MainScreen(vm: MainViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val fish: FishViewModel = viewModel()
     val snackbar = remember { SnackbarHostState() }
 
     // Mantém a tela ligada enquanto baixa/carrega o modelo ou gera áudio.
@@ -86,6 +88,7 @@ fun MainScreen(vm: MainViewModel) {
             ) {
                 Header()
                 state.errorMessage?.let { ErrorCard(it, onDismiss = vm::dismissError) }
+                FishCard(fish)
                 ModelCard(
                     state = state,
                     onStart = vm::startEngine,
@@ -127,7 +130,7 @@ private fun Header() {
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-            "Teste de narração offline · motor ZONOS3-Mini",
+            "Narrações do Miruno · Fish Audio (online) ou ZONOS3-Mini (offline)",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -135,7 +138,7 @@ private fun Header() {
 }
 
 @Composable
-private fun SectionCard(title: String, step: String, content: @Composable () -> Unit) {
+internal fun SectionCard(title: String, step: String, content: @Composable () -> Unit) {
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

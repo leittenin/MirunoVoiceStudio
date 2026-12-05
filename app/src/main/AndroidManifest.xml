@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Usada SOMENTE para baixar o modelo uma vez (Hugging Face). Os textos nunca saem do aparelho. -->
+    <!-- Internet: baixar o modelo ZONOS uma vez (Hugging Face) e, no modo Fish Audio, enviar os textos para api.fish.audio. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
