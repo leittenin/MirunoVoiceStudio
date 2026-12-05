@@ -9,6 +9,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -30,7 +31,7 @@ class ModelStore(context: Context) {
         /** Tamanho aproximado para exibir na tela. */
         const val APPROX_SIZE_BYTES = 1_100_000_000L
 
-        private val SAFE_PATH = Regex("^[A-Za-z0-9_\\-./]+$")
+        private val SAFE_PATH = Regex("^[\\p{L}\\p{N} _\\-.,()/]+$")
     }
 
     private val root = File(context.applicationContext.filesDir, "zonos3/web").apply { mkdirs() }
@@ -76,7 +77,11 @@ class ModelStore(context: Context) {
     }
 
     private fun download(relativePath: String, target: File): Opened {
-        val connection = (URL(HF_BASE + relativePath).openConnection() as HttpURLConnection).apply {
+        // Codifica cada parte do caminho (ex.: "Mandarin Chinese" -> "Mandarin%20Chinese").
+        val encoded = relativePath.split('/').joinToString("/") {
+            URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+        }
+        val connection = (URL(HF_BASE + encoded).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
             readTimeout = 60_000
             instanceFollowRedirects = true
