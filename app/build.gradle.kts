@@ -19,6 +19,17 @@ android {
         versionName = "0.2.0"
     }
 
+    // Assinatura de teste FIXA: permite instalar versões novas por cima da anterior.
+    // (Chave de depuração pública, não serve para publicar na Play Store.)
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("miruno-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
