@@ -15,8 +15,8 @@ android {
         // WebGPU no Android exige Android 12+ na prática; mantemos 28 para o app abrir e avisar.
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     // Assinatura de teste FIXA: permite instalar versões novas por cima da anterior.

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Usada SOMENTE para baixar o modelo uma vez (Hugging Face). Os textos nunca saem do aparelho. -->
+    <!-- Usada para baixar o modelo uma vez (Hugging Face) e, só quando o usuário escolhe, para o teste grátis do Fish Audio.
+         Na narração com o ZONOS3-Mini os textos nunca saem do aparelho. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

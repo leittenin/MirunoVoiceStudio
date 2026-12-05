@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,9 +47,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.miruno.voicestudio.engine.FishAudioClient
 import com.miruno.voicestudio.engine.ModelStore
 import com.miruno.voicestudio.engine.ZonosEngine
 
@@ -58,7 +62,7 @@ fun MainScreen(vm: MainViewModel) {
     val snackbar = remember { SnackbarHostState() }
 
     // Mantém a tela ligada enquanto baixa/carrega o modelo ou gera áudio.
-    val busy = state.isGenerating || state.engine is EngineState.Loading || state.engine is EngineState.CheckingGpu
+    val busy = state.isGenerating || state.fishGenerating || state.engine is EngineState.Loading || state.engine is EngineState.CheckingGpu
     val view = LocalView.current
     DisposableEffect(busy) {
         view.keepScreenOn = busy
@@ -101,6 +105,18 @@ fun MainScreen(vm: MainViewModel) {
                     onStop = vm::stopPlayback,
                     onSave = vm::saveWav,
                 )
+                FishCard(
+                    state = state,
+                    onKey = vm::setFishKey,
+                    onModel = vm::selectFishModel,
+                    onVoice = vm::selectFishVoice,
+                    onCustomId = vm::setFishCustomId,
+                    onText = vm::setText,
+                    onGenerate = vm::generateFish,
+                    onPlay = vm::play,
+                    onStop = vm::stopPlayback,
+                    onSave = vm::saveWav,
+                )
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -127,7 +143,7 @@ private fun Header() {
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-            "Teste de narração offline · motor ZONOS3-Mini",
+            "Narração offline com ZONOS3-Mini · teste grátis do Fish Audio",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -324,7 +340,7 @@ private fun VoiceTestCard(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Button(onClick = onGenerate, enabled = !state.isGenerating, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = onGenerate, enabled = !state.isGenerating && !state.fishGenerating, modifier = Modifier.fillMaxWidth()) {
             if (state.isGenerating) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                 Spacer(Modifier.width(10.dp))
@@ -334,32 +350,157 @@ private fun VoiceTestCard(
             }
         }
 
-        state.lastAudio?.let { audio ->
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "${fmt1(audio.audioSeconds)} s de áudio gerados em ${fmt1(audio.generationMs / 1000.0)} s",
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        "Voz ${audio.voiceName} · WAV 44,1 kHz mono",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (state.isPlaying) {
-                            OutlinedButton(onClick = onStop) { Text("Parar") }
-                        } else {
-                            OutlinedButton(onClick = onPlay) { Text("Ouvir") }
-                        }
-                        Button(onClick = onSave) { Text("Salvar WAV") }
-                    }
+        state.lastAudio?.takeIf { !it.fromFish }?.let { audio ->
+            AudioResult(audio, state.isPlaying, onPlay, onStop, onSave)
+        }
+    }
+}
+
+@Composable
+private fun AudioResult(
+    audio: GeneratedAudio,
+    isPlaying: Boolean,
+    onPlay: () -> Unit,
+    onStop: () -> Unit,
+    onSave: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "${fmt1(audio.audioSeconds)} s de áudio gerados em ${fmt1(audio.generationMs / 1000.0)} s",
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                "Voz ${audio.voiceName} · WAV",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isPlaying) {
+                    OutlinedButton(onClick = onStop) { Text("Parar") }
+                } else {
+                    OutlinedButton(onClick = onPlay) { Text("Ouvir") }
+                }
+                Button(onClick = onSave) { Text("Salvar WAV") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FishCard(
+    state: UiState,
+    onKey: (String) -> Unit,
+    onModel: (String) -> Unit,
+    onVoice: (String) -> Unit,
+    onCustomId: (String) -> Unit,
+    onText: (String) -> Unit,
+    onGenerate: () -> Unit,
+    onPlay: () -> Unit,
+    onStop: () -> Unit,
+    onSave: () -> Unit,
+) {
+    var showKey by rememberSaveable { mutableStateOf(false) }
+    val busy = state.fishGenerating || state.isGenerating
+    SectionCard(title = "Vozes do Fish Audio (grátis)", step = "3") {
+        Text(
+            "Compare com a Leonor usando os modelos gratuitos do Fish Audio, sem gastar créditos. " +
+                "Precisa de internet e da sua chave de API. O texto é enviado ao Fish Audio.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            "Só para testar: no plano grátis o Fish Audio não permite uso comercial dos áudios.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+
+        OutlinedTextField(
+            value = state.fishKey,
+            onValueChange = onKey,
+            label = { Text("Chave de API (sk-fish-...)") },
+            singleLine = true,
+            enabled = !busy,
+            visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                TextButton(onClick = { showKey = !showKey }) { Text(if (showKey) "Ocultar" else "Mostrar") }
+            },
+            supportingText = { Text("Fica guardada só neste celular.") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Text("Modelo grátis", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FishAudioClient.FREE_MODELS.forEach { m ->
+                FilterChip(
+                    selected = state.fishModel == m,
+                    onClick = { onModel(m) },
+                    enabled = !busy,
+                    label = { Text(m) },
+                )
+            }
+        }
+
+        Text("Voz", style = MaterialTheme.typography.labelLarge)
+        Column {
+            FISH_VOICES.forEach { v ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = v.id == state.fishVoiceId,
+                            enabled = !busy,
+                            role = Role.RadioButton,
+                            onClick = { onVoice(v.id) },
+                        )
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = v.id == state.fishVoiceId, onClick = null, enabled = !busy)
+                    Spacer(Modifier.width(8.dp))
+                    Text("${v.name} · ${v.description}")
                 }
             }
+        }
+        if (state.fishVoiceId.isEmpty()) {
+            OutlinedTextField(
+                value = state.fishCustomId,
+                onValueChange = onCustomId,
+                label = { Text("ID da voz no Fish Audio") },
+                supportingText = { Text("No site, abra a voz e use \"Copiar ID\" no menu \"…\".") },
+                singleLine = true,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        OutlinedTextField(
+            value = state.text,
+            onValueChange = onText,
+            label = { Text("Texto para narrar") },
+            supportingText = { Text("É o mesmo texto do teste acima, para comparar as vozes.") },
+            minLines = 3,
+            maxLines = 8,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Button(onClick = onGenerate, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            if (state.fishGenerating) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                Spacer(Modifier.width(10.dp))
+                Text("Gerando no Fish Audio…")
+            } else {
+                Text("Gerar com o Fish Audio")
+            }
+        }
+
+        state.lastAudio?.takeIf { it.fromFish }?.let { audio ->
+            AudioResult(audio, state.isPlaying, onPlay, onStop, onSave)
         }
     }
 }

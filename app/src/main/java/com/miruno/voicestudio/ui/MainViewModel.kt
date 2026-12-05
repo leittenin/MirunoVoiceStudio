@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.miruno.voicestudio.audio.AudioExporter
+import com.miruno.voicestudio.engine.FishAudioClient
 import com.miruno.voicestudio.engine.ModelStore
 import com.miruno.voicestudio.engine.ZonosEngine
 import com.miruno.voicestudio.engine.ZonosVoices
@@ -35,6 +36,13 @@ sealed interface EngineState {
 
 data class VoiceOption(val id: String, val name: String, val description: String)
 
+/** Vozes do Fish Audio para o teste grátis. "" = outra voz, pelo ID digitado. */
+val FISH_VOICES = listOf(
+    VoiceOption("c4dc8ed13e8e4a0a84c1dc5238792392", "Julie", "sua voz no Fish Audio"),
+    VoiceOption("45fefd5aed4d439eaa104af6e04497fc", "Narradora infantil", "voz pública"),
+    VoiceOption("", "Outra voz", "cole o ID da voz"),
+)
+
 val PT_BR_VOICES = listOf(
     VoiceOption(ZonosVoices.LEONOR, "Leonor", "voz feminina"),
     VoiceOption(ZonosVoices.THIAGO, "Thiago", "voz masculina"),
@@ -46,6 +54,7 @@ class GeneratedAudio(
     val voiceName: String,
     val audioSeconds: Double,
     val generationMs: Long,
+    val fromFish: Boolean = false,
 )
 
 data class UiState(
@@ -60,6 +69,12 @@ data class UiState(
     val isPlaying: Boolean = false,
     val message: String? = null,
     val errorMessage: String? = null,
+    // Fish Audio (teste grátis pela API)
+    val fishKey: String = "",
+    val fishModel: String = FishAudioClient.FREE_MODELS.first(),
+    val fishVoiceId: String = FISH_VOICES.first().id,
+    val fishCustomId: String = "",
+    val fishGenerating: Boolean = false,
 )
 
 const val DEFAULT_TEXT =
@@ -79,7 +94,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var generateJob: Job? = null
     private var player: MediaPlayer? = null
 
+    private val prefs = app.getSharedPreferences("fish_audio", android.content.Context.MODE_PRIVATE)
+
     init {
+        _state.update {
+            it.copy(
+                fishKey = prefs.getString("key", "").orEmpty(),
+                fishModel = prefs.getString("model", null)?.takeIf { m -> m in FishAudioClient.FREE_MODELS }
+                    ?: FishAudioClient.FREE_MODELS.first(),
+                fishCustomId = prefs.getString("custom_id", "").orEmpty(),
+            )
+        }
         refreshStorage()
         listenToEngine()
         if (engine.models.isReady()) startEngine()
@@ -195,7 +220,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(message = "Digite um texto para gerar o áudio.") }
             return
         }
-        if (s.engine != EngineState.Ready || generateJob?.isActive == true) return
+        if (s.engine != EngineState.Ready || generateJob?.isActive == true || s.fishGenerating) return
         stopPlayback()
         val voice = PT_BR_VOICES.firstOrNull { it.id == s.selectedVoiceId } ?: PT_BR_VOICES.first()
         val current = engine
@@ -224,6 +249,67 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 showError("Erro ao gerar: ${e.message ?: e.javaClass.simpleName}")
             } finally {
                 _state.update { it.copy(isGenerating = false) }
+            }
+        }
+    }
+
+    // ---------- Fish Audio (modelos grátis) ----------
+
+    fun setFishKey(value: String) {
+        _state.update { it.copy(fishKey = value.trim()) }
+        prefs.edit().putString("key", value.trim()).apply()
+    }
+
+    fun selectFishModel(model: String) {
+        if (model !in FishAudioClient.FREE_MODELS) return
+        _state.update { it.copy(fishModel = model) }
+        prefs.edit().putString("model", model).apply()
+    }
+
+    fun selectFishVoice(id: String) = _state.update { it.copy(fishVoiceId = id) }
+
+    fun setFishCustomId(value: String) {
+        _state.update { it.copy(fishCustomId = value.trim()) }
+        prefs.edit().putString("custom_id", value.trim()).apply()
+    }
+
+    fun generateFish() {
+        val s = _state.value
+        val text = s.text.trim()
+        val key = s.fishKey.trim()
+        val voice = FISH_VOICES.firstOrNull { it.id == s.fishVoiceId } ?: FISH_VOICES.first()
+        val voiceId = if (voice.id.isEmpty()) s.fishCustomId.trim() else voice.id
+        when {
+            text.isEmpty() -> { _state.update { it.copy(message = "Digite um texto para gerar o áudio.") }; return }
+            !key.startsWith("sk-fish-") -> { showError("Cole a sua chave de API do Fish Audio (começa com sk-fish-)."); return }
+            voiceId.isEmpty() -> { showError("Cole o ID da voz do Fish Audio."); return }
+            s.fishGenerating || s.isGenerating -> return
+        }
+        stopPlayback()
+        viewModelScope.launch {
+            _state.update { it.copy(fishGenerating = true, errorMessage = null) }
+            try {
+                val start = SystemClock.elapsedRealtime()
+                val wav = withContext(Dispatchers.IO) { FishAudioClient.tts(key, s.fishModel, voiceId, text) }
+                val genMs = SystemClock.elapsedRealtime() - start
+                val file = File(getApplication<Application>().cacheDir, "teste/fish_teste.wav")
+                withContext(Dispatchers.IO) {
+                    file.parentFile?.mkdirs()
+                    file.writeBytes(wav)
+                }
+                val name = if (voice.id.isEmpty()) "Fish" else voice.name
+                _state.update {
+                    it.copy(lastAudio = GeneratedAudio(file, voiceId, "$name (Fish Audio)", FishAudioClient.wavSeconds(wav), genMs, fromFish = true))
+                }
+                play()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: java.net.UnknownHostException) {
+                showError("Sem internet: o teste do Fish Audio precisa de conexão.")
+            } catch (e: Exception) {
+                showError(e.message ?: e.javaClass.simpleName)
+            } finally {
+                _state.update { it.copy(fishGenerating = false) }
             }
         }
     }
@@ -259,7 +345,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                val name = "teste_${audio.voiceName.lowercase()}_$stamp.wav"
+                val slug = audio.voiceName.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+                val name = "teste_${slug}_$stamp.wav"
                 val where = withContext(Dispatchers.IO) {
                     AudioExporter.saveToMusic(getApplication(), audio.wavFile, name)
                 }
