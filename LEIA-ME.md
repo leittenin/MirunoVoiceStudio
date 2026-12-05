@@ -2,7 +2,7 @@
 
 App Android que gera narrações em português brasileiro, offline, para os vídeos do Miruno.
 
-## Versão atual: 0.2 — motor ZONOS3-Mini
+## Versão atual: 0.3 — motor ZONOS3-Mini + teste grátis do Fish Audio
 
 - **Motor de voz:** ZONOS3-Mini (Zyphra), pesos e vozes padrão sob **Apache 2.0** (uso comercial permitido).
   Vozes pt-BR: **Leonor** (feminina) e **Thiago** (masculino).
@@ -12,6 +12,17 @@ App Android que gera narrações em português brasileiro, offline, para os víd
   Depois disso, funciona sem internet. Nenhum texto sai do aparelho.
 - **Montagem:** o GitHub Actions baixa o motor no commit fixo `aaa1a98` de github.com/Zyphra/ZONOS3-Mini,
   monta com `vite build` e coloca em `app/src/main/assets/zonos/engine/` antes de montar o APK.
+
+## Teste grátis do Fish Audio (novo na 0.3)
+
+- Cartão 3 do app: gera a mesma frase com vozes do Fish Audio para comparar com a Leonor.
+- Usa **só os modelos gratuitos da API** (`s2.1-pro-free` ou `s3-pro-free`), então não gasta créditos.
+  Se um deles for recusado, troque para o outro: o nome muda conforme a versão da API.
+- Precisa de internet e da chave de API do usuário (`sk-fish-...`), guardada só no celular.
+- Vozes prontas: **Julie** (voz da conta) e **Narradora infantil** (pública), ou qualquer voz pelo ID.
+- **Neste modo o texto é enviado ao Fish Audio.** No plano grátis, os áudios são só para uso pessoal
+  (não comercial). Para usar nos vídeos publicados, é preciso um plano pago do Fish Audio.
+- Código: `engine/FishAudioClient.kt`.
 
 ## Requisitos do celular
 
@@ -36,6 +47,7 @@ app/src/main/
     ├── engine/ModelStore.kt   ← baixa e guarda os arquivos do modelo (cache em disco)
     ├── engine/LocalServer.kt  ← servidor interno 127.0.0.1
     ├── engine/ZonosEngine.kt  ← WebView + ponte com a página
+    ├── engine/FishAudioClient.kt ← teste grátis das vozes do Fish Audio (API)
     ├── audio/AudioExporter.kt ← salva em Música/Miruno Voice Studio
     └── ui/                    ← tela e lógica
 ```
