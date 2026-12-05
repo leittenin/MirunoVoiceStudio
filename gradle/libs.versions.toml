@@ -1,9 +1,7 @@
-# Versões copiadas do exemplo oficial do Google:
-# github.com/google-ai-edge/mediapipe-samples/examples/text_to_speech/android
+# Versões de ferramentas testadas juntas (base: exemplo oficial do Google, AGP 8.13 + Kotlin 2.2).
 [versions]
 agp = "8.13.2"
 kotlin = "2.2.20"
-mediapipeTasksAudio = "1.3.0"
 coreKtx = "1.18.0"
 lifecycle = "2.10.0"
 activityCompose = "1.12.4"
@@ -11,8 +9,6 @@ composeBom = "2026.05.00"
 coroutines = "1.11.0"
 
 [libraries]
-mediapipe-tasks-audio = { group = "com.google.mediapipe", name = "tasks-audio", version.ref = "mediapipeTasksAudio" }
-
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }

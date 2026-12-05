@@ -1,4 +1,7 @@
 # Monta o APK de teste na nuvem do GitHub a cada envio de código.
+# 1) Monta o motor de voz ZONOS3-Mini (versão web oficial da Zyphra, commit fixo)
+# 2) Copia o motor para dentro do app (assets/zonos/engine)
+# 3) Monta o APK
 # O APK aparece em: aba Actions > execução mais recente > Artifacts > MirunoVoiceStudio-apk
 name: Montar APK
 
@@ -6,11 +9,42 @@ on:
   push:
   workflow_dispatch:
 
+env:
+  ZONOS_REPO: https://github.com/Zyphra/ZONOS3-Mini
+  ZONOS_COMMIT: aaa1a9887046592759f950d60931141ff759a5ed
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Baixar o motor ZONOS3-Mini (commit fixo)
+        run: |
+          git init zonos3 && cd zonos3
+          git remote add origin "$ZONOS_REPO"
+          git fetch --depth 1 origin "$ZONOS_COMMIT"
+          git checkout --quiet FETCH_HEAD
+
+      - name: Montar o motor web
+        run: |
+          set -o pipefail
+          corepack enable
+          cd zonos3
+          (pnpm install --frozen-lockfile --filter zonos3-web \
+            && pnpm --dir servers/web run gen:api \
+            && pnpm --dir servers/web exec vite build) 2>&1 | tee ../engine-build.log
+
+      - name: Copiar o motor para o app
+        run: |
+          mkdir -p app/src/main/assets/zonos/engine
+          cp -r zonos3/servers/web/dist/. app/src/main/assets/zonos/engine/
+          cp zonos3/LICENSE app/src/main/assets/zonos/engine/LICENSE-ZONOS3.txt
+          ls -la app/src/main/assets/zonos/engine
 
       - uses: actions/setup-java@v4
         with:
@@ -21,8 +55,19 @@ jobs:
 
       - name: Montar APK (debug)
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee app-build.log
+
+      - name: Mostrar o erro (se houver)
+        if: failure()
+        run: |
+          for f in engine-build.log app-build.log; do
+            if [ -f "$f" ]; then
+              msg=$(grep -v '^\s*at ' "$f" | tail -n 60 | sed -e 's/%/%25/g' -e 's/\r//g' | sed ':a;N;$!ba;s/\n/%0A/g')
+              echo "::error title=$f::$msg"
+            fi
+          done
 
       - uses: actions/upload-artifact@v4
         with:

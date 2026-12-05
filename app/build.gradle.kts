@@ -12,11 +12,11 @@ android {
 
     defaultConfig {
         applicationId = "com.miruno.voicestudio"
-        // O exemplo oficial do MediaPipe TTS usa minSdk 28 (Android 9).
+        // WebGPU no Android exige Android 12+ na prática; mantemos 28 para o app abrir e avisar.
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -41,14 +41,10 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_11)
-        // Mesma opção do exemplo oficial (a biblioteca MediaPipe é compilada com Kotlin mais novo).
-        freeCompilerArgs.add("-Xskip-metadata-version-check")
     }
 }
 
 dependencies {
-    implementation(libs.mediapipe.tasks.audio)
-
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

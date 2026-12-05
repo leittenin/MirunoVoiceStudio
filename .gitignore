@@ -9,3 +9,5 @@
 .externalNativeBuild/
 .cxx/
 *.litertlm
+app/src/main/assets/zonos/engine/
+zonos3/
